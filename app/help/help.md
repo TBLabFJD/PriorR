@@ -1,4 +1,4 @@
-# PriorR v4.2.1 help
+# PriorR v4.2.2 help
 
 PriorR is developed by the [Bioinformatics Unit - Genetics and Genomics Department, IIS-Fundación
 Jiménez Díaz](https://www.translationalbioinformaticslab.es/). Code: [github.com/TBLabFJD/PriorR](https://github.com/TBLabFJD/PriorR).
@@ -32,9 +32,12 @@ The complete user guide with screenshots is in the **PriorR 4.2 user guide (PDF)
 
 <h2 id="installation">Installation</h2>
 
-**With the installers** (`PriorR-4.2.1-setup.exe` for Windows, `PriorR-4.2.1.pkg` for macOS): wizards that
+**With the installers** (`PriorR-4.2.2-setup.exe` for Windows, `PriorR-4.2.2.pkg` for macOS): wizards that
 install PriorR for the user (no administrator needed) and add a PriorR icon; the Windows one also asks
-for the shared folder of the lab. R must be installed first: the installers say so when it is missing.
+for the shared folder of the lab. **The Windows installer carries R and the R packages of PriorR**: nothing
+else has to be installed and the first start needs no internet (that R is only used by PriorR, it doesn't
+change another R of the computer, and it is removed with PriorR). On macOS R must be installed first: the
+installer says so when it is missing.
 They are not signed: Windows shows "Windows protected your PC" (*More info > Run anyway*) and macOS needs
 right click > *Open* the first time.
 
@@ -106,12 +109,25 @@ access to the shared folder can read its files directly.
 1. **File:** choose the file of the pipeline (tab-separated text: `.tsv`, `.txt`, also compressed `.gz`)
    from the disk or the network. The dialog lists every file of the folder; a file that is not a
    variant table gives a message when it is loaded. There is no size limit: a 7 GB genome opens like a panel.
+   - The list on the top right of the dialog has the places to look in: on Windows **Home, Desktop,
+     Downloads and Documents** (also when OneDrive keeps them), the shared folder and the disks and
+     network drives with a letter.
+   - **Click the title of a column** (name, size, modified, created) to sort the files by it; click it again
+     to reverse the order (an arrow shows it). Names sort without telling capitals from lower case; dates
+     and sizes start with the newest / biggest.
+   - **...or paste the path of the file** in the box under the button. On Windows: right click on the file in
+     the Explorer > *Copy as path*. Useful for network folders without a drive letter (`\\server\folder`).
 2. **Filtering profile:** tick a profile (None, WES, WGS or one of yours). The profile fills the
    load filters and, once loaded, also the sidebar filters and the columns.
 3. **Genes and panels:** load only the typed genes, the genes of some panels or of a gene file,
    and leave out the genes of other panels.
 4. **Load filters:** only the variants passing them are loaded (empty = no filter). The variants of
-   "Always keep" are always loaded: ClinVar pathogenic and high SpliceAI, even outside the regions.
+   "Always keep" are always loaded: ClinVar pathogenic and high SpliceAI, even outside the regions
+   (a high SpliceAI classified benign in ClinVar is not kept when the benign ones are excluded).
+
+Right after loading, the sidebar filters of the profile give the same variants (**0 filtered out**): the
+ClinVar pathogenic kept by the load stay although they are frequent (*Keep ClinVar pathogenic above these
+frequencies*, in *Frequencies*).
 
 The **first time** a big file is opened PriorR prepares it (1-2 minutes for a genome) and keeps an
 optimized copy in the cache of the computer; the next times, with other filters, it takes
@@ -216,6 +232,12 @@ Panels are written as `source:identifier`: `panelapp_genomics_england:307`,
 - **Own panels:** upload a gene file (one gene per line) and save it with a name; it is available
   for the whole lab.
 
+**The genes typed, the panels, the uploaded panel and the HPO terms are added together** (the variants of
+any of them are shown, as in the open file dialog). **Remove a panel:** the × next to each panel chosen
+removes that one; the button under each list (*Remove panels*, *Remove these genes*, *Remove panel*,
+*Remove excluded panels*...) removes all of it, also an uploaded file. The same buttons are in the CNV tab
+and in the open file dialog.
+
 **Phenotypes / HPO:** choose one or several HPO terms (by name or `HP:` identifier), or paste a list
 of identifiers (`HP:0000510, HP:0000556`). The genes of
 each term and of all its subterms (Human Phenotype Ontology, `genes_to_phenotype`) work like one more
@@ -233,8 +255,10 @@ The header of the page shows the **patient** of the loaded file (the proband, or
 "+ P002, P003" for the other samples of the file; the file name on hover).
 
 They apply to the loaded variants and can be changed at any time. Hiding columns doesn't change
-the result; any column can be hidden in *Columns*, and dragging a header of the table moves the
-column (the order is kept in profiles, saved sessions and the download).
+the result; any column can be hidden in *Columns* (a hidden column stays in its place of the list, next to
+the column before it in the file, to tick it again), and dragging a header of the table moves the
+column (the order is kept in profiles, saved sessions and the download). Dragging a header near the left
+or right edge of the table scrolls it, so a column goes from the end to the beginning in one go.
 
 **Pass / filtered out:** the line above the table says how many rows the file has, how many passed
 the load filters of the profile (only those are loaded), and of them how many pass the sidebar filters
@@ -275,6 +299,10 @@ one must pass": the variant needs one of the chosen scores passing (e.g. REVEL �
 - **Gene constraint of gnomAD v4.1:** `gnomAD_LOEUF` (< 0.6: intolerant to loss of function),
   `gnomAD_pLI` and `gnomAD_mis_z` (`Program_files/Constraint`, updated with
   `Program_files/scripts/update_constraint.R`).
+**Frequencies:** *Keep ClinVar pathogenic above these frequencies* lets the ClinVar pathogenic / likely
+pathogenic variants (not conflicting) pass the frequency filters; the profiles WES and WGS tick it, like
+their load keeps them.
+
 **Regions (BED)** uses BED coordinates (0-based start). Column names are shown without `_` and
 `SYMBOL` as **GENE**; the downloaded files keep the original names.
 
@@ -596,7 +624,12 @@ The changes in these files are seen when PriorR is opened again.
 - **The reads don't show:** check that the index is next to the BAM / CRAM, that there is internet
   (for the reference genome) and that `genome_build` matches the files.
 - **PriorR doesn't start:** check that R is installed; the first time it needs internet to install
-  the packages.
+  the packages (not with the Windows installer, which carries R and the packages).
+- **I can't find my files in the dialog (Windows):** use Desktop / Downloads / Documents in the list on the
+  top right, or paste the path of the file under the button (Explorer: right click > *Copy as path*).
+- **Only "Computer", "home" and "priorr" in the dialog:** that PriorR runs in Docker or on a server, not on
+  your computer: it only sees the folders of that machine (mount the data folder in `/data`) — or install
+  PriorR on your computer.
 
 <h2 id="citations">Citations</h2>
 

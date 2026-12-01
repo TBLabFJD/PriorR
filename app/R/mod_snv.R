@@ -9,9 +9,12 @@ snv_sidebar_ui <- function(id) {
                               options = list(`actions-box` = TRUE, `live-search` = TRUE, size = 10), multiple = TRUE)
   check <- function(id, label, value = FALSE)
     shinyWidgets::prettyCheckbox(ns(id), label, value = value, outline = TRUE, status = "success")
-  file <- function(id, label, accept = c(".txt", ".csv", ".tsv")) fileInput(ns(id), label, accept = accept)
-  panels <- function(id, label) selectizeInput(ns(id), label, choices = NULL, multiple = TRUE,
-                                               options = list(placeholder = "Search a panel"))
+  file <- function(id, label, accept = c(".txt", ".csv", ".tsv"), remove = "Remove file")
+    removable_file_input(ns(id), label, accept, remove)
+  panels <- function(id, label, remove = "Remove panels") tagList(
+    selectizeInput(ns(id), label, choices = NULL, multiple = TRUE,
+                   options = list(plugins = list("remove_button"), placeholder = "Search a panel")),
+    remove_button(ns(id), remove))
 
   shinydashboard::sidebarMenu(
     id = ns("menu"),
@@ -37,7 +40,9 @@ snv_sidebar_ui <- function(id) {
       sliderInput(ns("max_gnomadg_af"), "Max gnomADg AF", min = 0, max = 1, value = 1),
       sliderInput(ns("max_gnomadg_popmax"), "Max gnomADg AF popmax", min = 0, max = 1, value = 1),
       sliderInput(ns("max_gnomade_af"), "Max gnomADe AF", min = 0, max = 1, value = 1),
-      sliderInput(ns("max_fjd_af"), "Max FJD_MAF AF", min = 0, max = 1, value = 1)),
+      sliderInput(ns("max_fjd_af"), "Max FJD_MAF AF", min = 0, max = 1, value = 1),
+      check("keep_pathogenic", "Keep ClinVar pathogenic above these frequencies"),
+      helpText("Like the profiles WES and WGS when loading: the ClinVar pathogenic variants are kept although they are frequent.")),
     shinydashboard::menuItem("Pathogenicity", icon = icon("file-medical-alt"),
       shinyWidgets::sliderTextInput(ns("min_cadd"), "Min CADD PHRED", choices = seq(0, 75, by = 5), selected = 0),
       uiOutput(ns("score_filters")),
@@ -53,13 +58,13 @@ snv_sidebar_ui <- function(id) {
       check("amber", "Include amber genes of PanelApp"),
       check("red", "Include amber and red genes of PanelApp"),
       uiOutput(ns("red_note")),
-      panels("specific_panels", "Disease-specific genes (Benítez et al., 2026)"),
+      panels("specific_panels", "Disease-specific genes (Benítez et al., 2026)", "Remove these genes"),
       helpText("Genes predicted by GLOWgenes as specific of a disease or of a disease class; they are added to the genes of the panels."),
-      file("panel_file", "...or upload a panel (one gene per line)"),
+      file("panel_file", "...or upload a panel (one gene per line)", remove = "Remove panel"),
       textInput(ns("panel_name"), "Save the uploaded panel in the library as"),
       actionButton(ns("save_panel"), "Save panel", icon = icon("save"), style = "margin: 0 15px;"),
-      panels("excluded_panels", "Exclude the genes of these panels"),
-      file("excluded_file", "...or upload genes to exclude"),
+      panels("excluded_panels", "Exclude the genes of these panels", "Remove excluded panels"),
+      file("excluded_file", "...or upload genes to exclude", remove = "Remove excluded genes"),
       uiOutput(ns("panelapp_info")),
       actionButton(ns("update_panelapp"), "Download the latest PanelApp (only for me)", icon = icon("sync"), style = "margin: 0 15px;")),
     shinydashboard::menuItem("GLOWgenes ranking", icon = icon("sort-amount-down"),
@@ -68,7 +73,7 @@ snv_sidebar_ui <- function(id) {
                      "a new ranking (run GLOWgenes)" = "run")),
       conditionalPanel("input.glow_source == 'panel'", ns = ns,
         selectizeInput(ns("glow_panels"), "Rankings (the best rank of a gene when several)", choices = glow_rank_choices(), multiple = TRUE,
-                       options = list(placeholder = "Orphanet, PanelApp or computed by the lab", maxOptions = 1000))),
+                       options = list(plugins = list("remove_button"), placeholder = "Orphanet, PanelApp or computed by the lab", maxOptions = 1000))),
       conditionalPanel("input.glow_source == 'run'", ns = ns,
         uiOutput(ns("glow_docker")),
         selectizeInput(ns("glow_run_panel"), sprintf("Genes of a panel (%d or more genes)", glow_min_genes),
@@ -85,7 +90,7 @@ snv_sidebar_ui <- function(id) {
       helpText("The rankings are shown with the 'GLOWgenes ranking' view (button above the table); the max rank also filters the sidebar view.")),
     shinydashboard::menuItem("Phenotypes / HPO", icon = icon("user-cog"),
       selectizeInput(ns("phenotype"), "HPO terms", choices = NULL, multiple = TRUE,
-                     options = list(placeholder = "Type a phenotype or HP: identifier")),
+                     options = list(plugins = list("remove_button"), placeholder = "Type a phenotype or HP: identifier")),
       textInput(ns("hpo_ids"), "...or paste HPO identifiers", placeholder = "HP:0000510, HP:0000556"),
       helpText(sprintf("The genes of the terms (and of their subterms) work like a gene panel: they are added to the genes of the panels in Genes and panels. HPO %s.", hpo_version()))),
     shinydashboard::menuItem("Family / ROH", icon = icon("home"),
@@ -212,6 +217,8 @@ snv_server <- function(id, user) {
       if (isTRUE(f$prioritize)) shinyWidgets::updateRadioGroupButtons(session, "view", selected = "priority")
       for (i in c("canonical", "exclude_predicted", "exclude_benign", "amber", "red"))
         shinyWidgets::updatePrettyCheckbox(session, i, value = isTRUE(f[[i]]))
+      # profiles saved before this option: as the load keeps them (rescue of ClinVar pathogenic)
+      shinyWidgets::updatePrettyCheckbox(session, "keep_pathogenic", value = isTRUE(f$keep_pathogenic %||% p$load$rescue_clinvar_pathogenic))
       for (i in c("max_gnomadg_af", "max_gnomadg_popmax", "max_gnomade_af", "max_fjd_af"))
         updateSliderInput(session, i, value = f[[i]])
       # profiles keep glow = -1 for "no max rank"
@@ -269,6 +276,7 @@ snv_server <- function(id, user) {
           max_gnomadg_af = input$max_gnomadg_af, max_gnomadg_popmax = input$max_gnomadg_popmax,
           max_gnomade_af = input$max_gnomade_af, max_fjd_af = input$max_fjd_af,
           min_cadd = as.numeric(input$min_cadd), exclude_benign = input$exclude_benign,
+          keep_pathogenic = isTRUE(input$keep_pathogenic),
           scores = if (!is.null(df)) stats::setNames(lapply(active_scores(), `[[`, "value"), vapply(active_scores(), `[[`, "", "col")),
           scores_mode = input$scores_mode,
           inheritance = input$inheritance, panels = as.list(c(input$panels, input$specific_panels)), amber = input$amber, red = isTRUE(input$red),
@@ -378,7 +386,12 @@ snv_server <- function(id, user) {
     snv_panelapp_server(input, output, session, user)
 
     # ---- Side files ----
-    uploaded_panel <- reactive(if (is.null(input$panel_file)) NULL else read_gene_list(input$panel_file$datapath))
+    panel_path <- removable_file(input, "panel_file")
+    removable_panels(input, session, c("panels", "specific_panels", "excluded_panels"))
+    excluded_path <- removable_file(input, "excluded_file")
+    bed_path <- removable_file(input, "bed")
+    ped_path <- removable_file(input, "ped")
+    uploaded_panel <- reactive(if (is.null(panel_path())) NULL else read_gene_list(panel_path()))
     observeEvent(input$save_panel, {
       result <- tryCatch(save_custom_panel(input$panel_name, uploaded_panel()), error = function(e) e)
       if (inherits(result, "error")) return(showNotification(conditionMessage(result), type = "error"))
@@ -388,14 +401,14 @@ snv_server <- function(id, user) {
       updateTextInput(session, "panel_name", value = "")
       showNotification(paste("Panel", input$panel_name, "saved in the library"), type = "message")
     })
-    bed <- reactive(if (is.null(input$bed)) NULL else read_bed(input$bed$datapath))
+    bed <- reactive(if (is.null(bed_path())) NULL else read_bed(bed_path()))
     # Family: a trio chosen among the samples of the file, or a PED file
     ped <- reactive({
-      source <- input$family_source %||% (if (is.null(input$ped)) "none" else "ped")
+      source <- input$family_source %||% (if (is.null(ped_path())) "none" else "ped")
       if (source == "trio") {
         if (!nzchar(input$trio_proband %||% "")) return(NULL)
         trio_ped(input$trio_proband, input$trio_father, input$trio_mother, input$trio_sex %||% "1")
-      } else if (source == "ped" && !is.null(input$ped)) read_ped(input$ped$datapath)
+      } else if (source == "ped" && !is.null(ped_path())) read_ped(ped_path())
       else NULL
     })
     observeEvent(input$ped, updateRadioButtons(session, "family_source", selected = "ped"))
@@ -442,14 +455,16 @@ snv_server <- function(id, user) {
       roh_samples <- if (nzchar(input$proband)) input$proband
                      else if (!is.null(ped())) ped()$V2[ped()$V6 == "2"]
       # the genes of the HPO terms work like one more panel
-      panel <- c(panel_genes(c(input$panels, input$specific_panels), amber = isTRUE(input$amber), red = isTRUE(input$red)), uploaded_panel(),
+      # the genes typed, of the panels, of the uploaded panel and of the HPO terms are added together
+      # (like in Load variants): typing a gene and choosing a panel shows both, not only the common ones
+      panel <- c(split_genes(input$genes), panel_genes(c(input$panels, input$specific_panels), amber = isTRUE(input$amber), red = isTRUE(input$red)), uploaded_panel(),
                  hpo_genes(input$phenotype))
       excluded <- c(panel_genes(input$excluded_panels, amber = TRUE),
-                    if (!is.null(input$excluded_file)) read_gene_list(input$excluded_file$datapath))
+                    if (!is.null(excluded_path())) read_gene_list(excluded_path()))
       snv_params(
         consequence = input$consequence, region = input$region, type = input$type,
         canonical = input$canonical, exclude_predicted = input$exclude_predicted,
-        genes = split_genes(input$genes),
+        genes = character(0),
         max_af = list(gnomADg_AF = input$max_gnomadg_af, gnomADg_AF_popmax = input$max_gnomadg_popmax,
                       gnomADe_AF = input$max_gnomade_af, FJD_MAF_AF = input$max_fjd_af),
         min_cadd = as.numeric(input$min_cadd),
@@ -461,7 +476,7 @@ snv_server <- function(id, user) {
         other_test_ids = other_test_ids(), hide_other_test = input$other_test_filter,
         only_keys = if (isTRUE(input$reanalysis)) reanalysis_table()$variant_key,
         hidden_keys = hidden_keys(),
-        exclude_clinvar_benign = input$exclude_benign, prioritize = identical(input$view, "priority"),
+        exclude_clinvar_benign = input$exclude_benign, keep_clinvar_pathogenic = isTRUE(input$keep_pathogenic), prioritize = identical(input$view, "priority"),
         annotations = if (isTRUE(input$annotate)) annotations(),
         columns = input$columns, roh_samples = roh_samples,
         project = project(), max_project = if (!is.null(project()) && isTRUE(input$max_project >= 0)) input$max_project)

@@ -34,12 +34,14 @@ load_modal_ui <- function(id) {
              h4("3. Genes and panels"),
              textInput(ns("genes"), "Only these genes (comma separated)", placeholder = "All genes"),
              selectizeInput(ns("panels"), "...and the genes of these panels", choices = catalog_choices, multiple = TRUE,
-                            options = list(placeholder = "Click to see the panels (PanelApp, Orphanet, saved)", maxOptions = 2000)),
+                            options = list(plugins = list("remove_button"), placeholder = "Click to see the panels (PanelApp, Orphanet, saved)", maxOptions = 2000)),
+             remove_button(ns("panels"), "Remove panels", sidebar = FALSE),
              check("amber", "Include PanelApp amber genes"),
              check("red", "Include PanelApp amber and red genes"),
-             fileInput(ns("panel_file"), "...and the genes of a panel file (one gene per line)", accept = c(".txt", ".csv", ".tsv")),
+             removable_file_input(ns("panel_file"), "...and the genes of a panel file (one gene per line)", remove_label = "Remove panel", sidebar = FALSE),
              selectizeInput(ns("excluded_panels"), "Exclude the genes of these panels", choices = catalog_choices, multiple = TRUE,
-                            options = list(placeholder = "None", maxOptions = 2000))),
+                            options = list(plugins = list("remove_button"), placeholder = "None", maxOptions = 2000)),
+             remove_button(ns("excluded_panels"), "Remove excluded panels", sidebar = FALSE)),
       column(6,
              h4("4. Load filters"),
              helpText("Only the variants that pass these filters are loaded. Empty = no filter."),
@@ -79,6 +81,8 @@ load_server <- function(id, user, current_view = function() list()) {
     observeEvent(input$open, toggle_modal(ns("dialog")))
     # the file chosen in the dialog, or given by another part of PriorR (a sample of a project)
     picked <- open_file_server("file", input, output)
+    panel_path <- removable_file(input, "panel_file")
+    removable_panels(input, session, c("panels", "excluded_panels"))
     preset <- reactiveVal(NULL)
     observeEvent(picked(), preset(NULL))
     path <- reactive(preset() %||% picked())
@@ -189,7 +193,7 @@ load_server <- function(id, user, current_view = function() list()) {
       cfg <- isolate(settings())
       cfg$max_rows <- max_rows_setting   # safety limit of the computer (config.R), not a filter
       # genes typed, of the panels and of the uploaded panel; and genes to exclude
-      uploaded <- if (is.null(isolate(input$panel_file))) NULL else read_gene_list(isolate(input$panel_file)$datapath)
+      uploaded <- if (is.null(isolate(panel_path()))) NULL else read_gene_list(isolate(panel_path()))
       cfg$genes <- as.list(unique(c(unlist(cfg$genes), panel_genes(unlist(cfg$panels), amber = cfg$amber, red = isTRUE(cfg$red)), uploaded)))
       cfg$exclude_genes <- as.list(panel_genes(unlist(cfg$excluded_panels), amber = TRUE) %||% character(0))
       profile_file <- file.path(state$workdir, "profile.json")
@@ -202,6 +206,8 @@ load_server <- function(id, user, current_view = function() list()) {
                 shQuote(file.path(state$workdir, "progress.json")), wgs_memory_limit, wgs_threads),
               stdout = log, stderr = log, wait = FALSE)
       state$profile <- isolate(current_profile())
+      # the sidebar keeps what the load rescued (the options of the dialog, maybe changed from the profile)
+      state$profile$load$rescue_clinvar_pathogenic <- isTRUE(cfg$rescue_clinvar_pathogenic)
       state$status <- list(stage = "start", message = "Starting...")
       state$running <- TRUE
     }

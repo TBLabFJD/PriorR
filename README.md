@@ -1,4 +1,4 @@
-# PriorR v4.2.1
+# PriorR v4.2.2
 
 PriorR is a prioritization program of disease-linked genetic variants developed within the Genetics & Genomics
 Department of La Fundación Jiménez Díaz University Hospital. It analyses the output of the FJD pipeline of SNVs and
@@ -7,6 +7,13 @@ phenotypes (HPO), regions and variants already found by another test of the same
 
 ## What's new in 4.2
 
+- 4.2.2: the **Windows installer carries R and the R packages** (one installer, no administrator, no internet
+  the first time); the file dialog has Desktop / Downloads / Documents on Windows, sorts by clicking the
+  column titles (names without telling capitals) and has a box to paste the path of a file; a button
+  removes each panel or uploaded file; the genes typed, the panels and the HPO terms are added together in
+  the sidebar; right after loading the sidebar filters give the same variants as the load (0 filtered
+  out: ClinVar pathogenic kept above the frequencies, no benign rescued by SpliceAI); dragging a column
+  near the edge scrolls the table; hidden columns stay in their place of the column list.
 - 4.2.1: the table of exons of the transcripts is read without the R.utils package (in 4.2 its download
   failed on computers without it); the Docker image is based on `rocker/r-ver` (minimal, no conda, no
   compilers, system libraries updated) and runs PriorR as a user without privileges.
@@ -57,10 +64,11 @@ phenotypes (HPO), regions and variants already found by another test of the same
 
 ## Installation (shared folder, each user runs it on their computer)
 
-**With the installers** (GitHub *Releases*, or *Actions > installers*): `PriorR-4.2.1-setup.exe` (Windows) and
-`PriorR-4.2.1.pkg` (macOS) are wizards that install PriorR for the user (no administrator needed), add a
-PriorR icon and, on Windows, ask for the shared folder of the lab. R must be installed (https://cran.r-project.org):
-the installers say so when it is missing. They are not signed: Windows shows "Windows protected your PC"
+**With the installers** (GitHub *Releases*, or *Actions > installers*): `PriorR-4.2.2-setup.exe` (Windows) and
+`PriorR-4.2.2.pkg` (macOS) are wizards that install PriorR for the user (no administrator needed), add a
+PriorR icon and, on Windows, ask for the shared folder of the lab. The Windows installer carries R and the R
+packages of PriorR (installed in the PriorR folder, used only by PriorR). On macOS R must be installed
+(https://cran.r-project.org): the installer says so when it is missing. They are not signed: Windows shows "Windows protected your PC"
 (*More info > Run anyway*) and macOS needs right click > *Open* the first time. Built by
 `.github/workflows/installers.yml` from `installers/`.
 

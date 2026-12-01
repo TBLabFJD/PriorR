@@ -107,3 +107,13 @@ test_that("a pasted path opens the file", {
     expect_equal(session$userData$p(), normalizePath(f, winslash = "/"))
   })
 })
+
+test_that("an uploaded panel can be removed", {
+  f <- tempfile(fileext = ".txt"); writeLines(c("ABCA4", "USH2A"), f)
+  shiny::testServer(function(input, output, session) session$userData$p <- removable_file(input, "panel_file"), {
+    session$setInputs(panel_file = data.frame(name = "panel.txt", datapath = f, stringsAsFactors = FALSE))
+    expect_equal(session$userData$p(), f)
+    session$setInputs(panel_file_remove = 1)
+    expect_null(session$userData$p())
+  })
+})

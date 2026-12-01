@@ -223,3 +223,13 @@ test_that("Variants_in_gene: different variants of the gene of each row that pas
   expect_equal(ex$SYMBOL, "A")
   expect_equal(ex$Variants_in_gene, 2L)
 })
+
+test_that("the ClinVar pathogenic variants rescued at load can pass the frequency filters", {
+  df <- make_variants(4)
+  df$gnomADg_AF <- c("0.2", "0.2", "0.001", "0.3")
+  df$CLNSIG <- c("Pathogenic", "Conflicting_classifications_of_pathogenicity", NA, "Likely_benign")
+  expect_equal(nrow(filter_snv(df, snv_params(max_af = list(gnomADg_AF = 0.01)))), 1)
+  r <- filter_snv(df, snv_params(max_af = list(gnomADg_AF = 0.01), keep_clinvar_pathogenic = TRUE))
+  expect_equal(sort(r$CLNSIG, na.last = TRUE), c("Pathogenic", NA))
+  expect_equal(clinvar_pathogenic(c("Pathogenic/Likely_pathogenic", "Pathogenic|risk_factor", "Benign", NA)), c(TRUE, TRUE, FALSE, FALSE))
+})

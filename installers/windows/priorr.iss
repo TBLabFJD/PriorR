@@ -5,7 +5,7 @@
 ; workflow: nothing else to install and no internet needed the first time. Asks for the shared
 ; folder of the lab and writes priorr.cfg.
 
-#define AppVersion "4.2.1"
+#define AppVersion "4.2.2"
 #define Root "..\.."
 
 [Setup]

@@ -28,6 +28,8 @@ ui <- function(request) {
     body = shinydashboard::dashboardBody(
       shinyjs::useShinyjs(),
       table_css,
+      column_drag_autoscroll,
+      file_dialog_sort,
       tags$head(
         tags$link(rel = "icon", type = "image/png", href = "favicon.png"),
         tags$style(HTML("

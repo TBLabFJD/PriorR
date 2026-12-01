@@ -3,10 +3,10 @@
 FROM rocker/r-ver:4.6.1
 
 LABEL authors="Raquel Romero, Pablo Minguez" \
-      description="PriorR v4.2.1: prioritization of disease-linked genetic variants" \
+      description="PriorR v4.2.2: prioritization of disease-linked genetic variants" \
       org.opencontainers.image.source="https://github.com/TBLabFJD/PriorR" \
       org.opencontainers.image.vendor="Bioinformatics Unit - Genetics and Genomics Department, IIS-Fundación Jiménez Díaz" \
-      org.opencontainers.image.version="4.2.1"
+      org.opencontainers.image.version="4.2.2"
 
 # In one layer: the system libraries up to date (security fixes), libsodium for the passwords and libuv
 # for the file dialog (fs); the R packages of PriorR (binaries of Posit Package Manager, as configured

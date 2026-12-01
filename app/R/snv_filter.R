@@ -12,6 +12,7 @@ snv_params <- function(...) {
     panel_genes = NULL, excluded_genes = NULL, orphanet = NULL, bed = NULL,
     phenotype_genes = NULL, other_test_ids = NULL, hide_other_test = FALSE,
     exclude_clinvar_benign = FALSE, prioritize = FALSE,
+    keep_clinvar_pathogenic = FALSE,   # ClinVar pathogenic pass the frequency filters (like the rescue of the load)
     annotations = NULL, columns = NULL, roh_samples = NULL,
     only_keys = NULL,   # variant keys to keep (reanalysis)
     hidden_keys = NULL,   # variant keys to hide (previous analysis rounds, rounds.R)
@@ -25,6 +26,13 @@ snv_params <- function(...) {
 variant_key <- function(chrom, pos, ref, alt) {
   na_empty <- function(x) { x <- as.character(x); x[is.na(x)] <- ""; x }
   paste(na_empty(chrom), na_empty(pos), na_empty(ref), na_empty(alt), sep = ":")
+}
+
+# ClinVar pathogenic / likely pathogenic, not conflicting nor benign (as the rescue of the load, wgs_prefilter.R)
+clinvar_pathogenic <- function(clnsig) {
+  if (is.null(clnsig)) return(FALSE)
+  x <- as.character(clnsig)
+  grepl("pathogenic", x, ignore.case = TRUE) & !grepl("conflicting|benign", x, ignore.case = TRUE)
 }
 
 filter_snv <- function(df, p = snv_params()) {
@@ -42,7 +50,8 @@ filter_snv <- function(df, p = snv_params()) {
   if (length(p$genes)) DF <- keep(DF$SYMBOL %in% p$genes)
   for (col in names(p$max_af)) {
     # not a number ("", ".") = no frequency, kept like an empty value
-    if (!is.null(p$max_af[[col]]) && col %in% names(DF)) DF <- keep(num(col) <= p$max_af[[col]] | is.na(num(col)))
+    rescued <- if (isTRUE(p$keep_clinvar_pathogenic)) clinvar_pathogenic(DF$CLNSIG) else FALSE
+    if (!is.null(p$max_af[[col]]) && col %in% names(DF)) DF <- keep(num(col) <= p$max_af[[col]] | is.na(num(col)) | rescued)
   }
   if (!is.null(p$min_cadd)) DF <- keep(num("CADD_PHRED") >= as.numeric(p$min_cadd) | is.na(num("CADD_PHRED")))
   if (length(p$scores)) DF <- keep(score_keep(DF, p$scores, p$scores_mode))

@@ -8,8 +8,10 @@ cnv_sidebar_ui <- function(id) {
                               options = list(`actions-box` = TRUE, `live-search` = TRUE, size = 10), multiple = TRUE)
   check <- function(id, label, value = FALSE)
     shinyWidgets::prettyCheckbox(ns(id), label, value = value, outline = TRUE, status = "success")
-  panels <- function(id, label, specific = NA) selectizeInput(ns(id), label, choices = panel_choices(specific = specific), multiple = TRUE,
-                                                              options = list(placeholder = "Search a panel", maxOptions = 2000))
+  panels <- function(id, label, specific = NA, remove = "Remove panels") tagList(
+    selectizeInput(ns(id), label, choices = panel_choices(specific = specific), multiple = TRUE,
+                   options = list(plugins = list("remove_button"), placeholder = "Search a panel", maxOptions = 2000)),
+    remove_button(ns(id), remove))
   shinydashboard::sidebarMenu(
     id = ns("menu"),
     shinydashboard::menuItem("Load CNVs", icon = icon("upload"), startExpanded = TRUE,
@@ -29,19 +31,19 @@ cnv_sidebar_ui <- function(id) {
       panels("panels", "Gene panels (PanelApp, RetiGene, Orphanet, saved)", specific = FALSE),
       check("amber", "Include amber genes of PanelApp / RetiGene candidates"),
       check("red", "Include amber and red genes of PanelApp"),
-      panels("specific_panels", "Disease-specific genes (Benítez et al., 2026)", specific = TRUE),
-      fileInput(ns("panel_file"), "...or upload a panel (one gene per line)", accept = c(".txt", ".csv", ".tsv")),
-      panels("excluded_panels", "Exclude the genes of these panels")),
+      panels("specific_panels", "Disease-specific genes (Benítez et al., 2026)", specific = TRUE, remove = "Remove these genes"),
+      removable_file_input(ns("panel_file"), "...or upload a panel (one gene per line)", remove_label = "Remove panel"),
+      panels("excluded_panels", "Exclude the genes of these panels", remove = "Remove excluded panels")),
     shinydashboard::menuItem("GLOWgenes ranking", icon = icon("sort-amount-down"),
       selectizeInput(ns("glow_panels"), "Rankings (the best rank of the genes of each CNV)", choices = glow_rank_choices(), multiple = TRUE,
-                     options = list(placeholder = "Orphanet, PanelApp or computed by the lab", maxOptions = 1000)),
+                     options = list(plugins = list("remove_button"), placeholder = "Orphanet, PanelApp or computed by the lab", maxOptions = 1000)),
       check("glow_order", "Order by GLOWgenes rank"),
       check("glow_limit", "Only CNVs with a gene up to a GLOWgenes rank"),
       conditionalPanel("input.glow_limit", ns = ns,
         sliderInput(ns("glow"), "Max GLOWgenes rank", min = 0, max = 1800, value = 100))),
     shinydashboard::menuItem("Phenotypes / HPO", icon = icon("user-cog"),
       selectizeInput(ns("phenotype"), "HPO terms", choices = NULL, multiple = TRUE,
-                     options = list(placeholder = "Type a phenotype or HP: identifier")),
+                     options = list(plugins = list("remove_button"), placeholder = "Type a phenotype or HP: identifier")),
       textInput(ns("hpo_ids"), "...or paste HPO identifiers", placeholder = "HP:0000510, HP:0000556"),
       helpText("The genes of the terms (and of their subterms) work like a gene panel.")),
     shinydashboard::menuItem("Frequencies", icon = icon("users"),
@@ -80,6 +82,8 @@ cnv_server <- function(id, user) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
     cnv_file <- open_file_server("file", input, output)
+    panel_path <- removable_file(input, "panel_file")
+    removable_panels(input, session, c("panels", "specific_panels", "excluded_panels"))
     # the PanelApp copy of the user (panels.R)
     observeEvent(user(), {
       updateSelectizeInput(session, "panels", choices = panel_choices(specific = FALSE), selected = isolate(input$panels))
@@ -120,14 +124,16 @@ cnv_server <- function(id, user) {
 
     params <- reactive({
       df <- data()
-      panel <- c(panel_genes(c(input$panels, input$specific_panels), amber = isTRUE(input$amber), red = isTRUE(input$red)),
-                 if (!is.null(input$panel_file)) read_gene_list(input$panel_file$datapath), hpo_genes(input$phenotype))
+      # the genes typed, of the panels, of the uploaded panel and of the HPO terms are added together
+      # (like in Load variants): typing a gene and choosing a panel shows both, not only the common ones
+      panel <- c(split_genes(input$genes), panel_genes(c(input$panels, input$specific_panels), amber = isTRUE(input$amber), red = isTRUE(input$red)),
+                 if (!is.null(panel_path())) read_gene_list(panel_path()), hpo_genes(input$phenotype))
       excluded <- panel_genes(input$excluded_panels, amber = TRUE)
       all_samples <- length(input$samples) == 0 || setequal(input$samples, unique(trimws(unlist(strsplit(stats::na.omit(as.character(df$Samples_ID)), ",")))))
       cnv_params(
         samples = if (!all_samples) input$samples, annotation_mode = input$annotation_mode, type = input$type,
         region = input$region, min_acmg = input$min_acmg, min_programs = input$min_programs,
-        genes = split_genes(input$genes), panel_genes = if (length(panel)) unique(panel),
+        genes = character(0), panel_genes = if (length(panel)) unique(panel),
         excluded_genes = if (length(excluded)) excluded, max_gain_af = input$max_gain_af, max_loss_af = input$max_loss_af,
         order_by_class = input$order_by_class, columns = input$columns,
         glow_sources = input$glow_panels, glow_max = if (isTRUE(input$glow_limit) && length(input$glow_panels)) input$glow,

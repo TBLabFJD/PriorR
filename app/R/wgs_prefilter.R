@@ -56,7 +56,9 @@ wgs_profile_sql <- function(cfg, columns) {
   if (isTRUE(cfg$rescue_clinvar_pathogenic) && has("CLNSIG"))
     rescues <- c(rescues, sprintf("(CLNSIG ILIKE '%%pathogenic%%' AND CLNSIG NOT ILIKE '%%conflicting%%' AND %s)", not_benign))
   if (!is.null(cfg$rescue_spliceai_min) && has("SpliceAI_DS_Max"))
-    rescues <- c(rescues, sprintf("(%s)", paste(c(sprintf("%s >= %s", sql_num("SpliceAI_DS_Max"), as.numeric(cfg$rescue_spliceai_min)), freq), collapse = " AND ")))
+    # a variant classified benign in ClinVar is not rescued when the benign ones are excluded
+    rescues <- c(rescues, sprintf("(%s)", paste(c(sprintf("%s >= %s", sql_num("SpliceAI_DS_Max"), as.numeric(cfg$rescue_spliceai_min)), freq,
+                                                  if (isTRUE(cfg$exclude_clinvar_benign) && has("CLNSIG")) not_benign), collapse = " AND ")))
 
   branches <- c(sprintf("(%s)", if (length(main)) paste(main, collapse = " AND ") else "true"), rescues)
   where <- paste(c(glob, sprintf("(%s)", paste(branches, collapse = " OR "))), collapse = " AND ")

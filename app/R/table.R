@@ -17,9 +17,21 @@ column_labels <- function(columns) {
 # Choices of a column picker: the labels shown, the original names as values
 column_choices <- function(columns) stats::setNames(columns, column_labels(columns))
 
-# Choices of the column picker: the displayed columns first, in their order (the order of the
-# picker is the order of the table), then the others
-ordered_column_choices <- function(columns, shown) column_choices(unique(c(intersect(shown, columns), columns)))
+# Choices of the column picker: the displayed columns in their order (the order of the picker is
+# the order of the table); each hidden column stays next to the column that goes before it in the
+# file, so a column taken out of the table is still found where it was (not at the end of the list)
+ordered_column_choices <- function(columns, shown) column_choices(column_order(columns, shown))
+column_order <- function(columns, shown) {
+  out <- intersect(shown, columns)
+  for (i in seq_along(columns)) {
+    col <- columns[i]
+    if (col %in% out) next
+    before <- rev(columns[seq_len(i - 1)])
+    anchor <- before[before %in% out][1]
+    out <- if (is.na(anchor)) c(col, out) else append(out, col, after = match(anchor, out))
+  }
+  out
+}
 
 # Columns in the order of the headers after dragging one (ColReorder): `order` (column names) moves
 # the shown columns, the selected ones that are not shown stay at the end
@@ -313,3 +325,42 @@ static_modal <- function(id, title, ..., size = "lg") {
 toggle_modal <- function(id, show = TRUE) {
   shinyjs::runjs(sprintf("$('#%s').modal('%s');", id, if (show) "show" else "hide"))
 }
+
+# Dragging a column (ColReorder) near the left or right edge of a table wider than the screen scrolls
+# the table, so a column can go from the end to the beginning in one go. ColReorder 1.x computes the
+# drop positions when the drag starts: they are computed again after each scroll.
+column_drag_autoscroll <- shiny::tags$script(shiny::HTML("
+  (function() {
+    var timer = null, last = null, edge = 70;
+    function dragging() {
+      var found = null;
+      $.each($.fn.dataTable.tables(), function(i, node) {
+        var s = $(node).DataTable().settings()[0], cr = s._colReorder;
+        if (cr && cr.dom && cr.dom.drag) found = {cr: cr, body: $(s.nTableWrapper).find('.dataTables_scrollBody')};
+      });
+      return found;
+    }
+    function stop() { if (timer) { clearInterval(timer); timer = null; } }
+    $(document).on('mousemove.prdrag', function(e) {
+      last = e;
+      var d = dragging();
+      if (!d || !d.body.length) { stop(); return; }
+      var box = d.body[0].getBoundingClientRect(), x = e.clientX;
+      var dir = x < box.left + edge ? -1 : (x > box.right - edge ? 1 : 0);
+      stop();
+      if (!dir) return;
+      timer = setInterval(function() {
+        var now = dragging();
+        if (!now) { stop(); return; }
+        var body = now.body[0], before = body.scrollLeft;
+        // faster the closer to the edge
+        var depth = dir < 0 ? (box.left + edge - last.clientX) : (last.clientX - (box.right - edge));
+        body.scrollLeft += dir * Math.max(8, Math.min(40, depth));
+        now.body.closest('.dataTables_scroll').find('.dataTables_scrollHead').scrollLeft(body.scrollLeft);
+        if (body.scrollLeft === before) { stop(); return; }
+        now.cr._fnRegions();
+        now.cr._fnMouseMove(last);
+      }, 30);
+    });
+    $(document).on('mouseup.prdrag', stop);
+  })();"))

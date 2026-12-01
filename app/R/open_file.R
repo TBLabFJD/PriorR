@@ -46,3 +46,90 @@ open_file_server <- function(id, input, output, filetypes = NULL) {
   output[[paste0(id, "_path")]] <- renderText(if (is.null(path())) "" else basename(path()))
   path
 }
+
+# File dialog (shinyFiles): the titles of the columns (name, size, modified, created) sort the files
+# like the sort menu of the dialog; a second click reverses the order. Dates and sizes start with the
+# newest / biggest. An arrow shows the order.
+file_dialog_sort <- tagList(
+  tags$style(HTML("
+    .sF-file-header .sF-file-name, .sF-file-header .sF-file-size, .sF-file-header .sF-file-mTime,
+    .sF-file-header .sF-file-cTime { cursor: pointer; user-select: none; }
+    .sF-file-header div:hover { text-decoration: underline; }
+    .sF-file-header .pr-sorted-asc:after { content: ' \\25B2'; font-size: 10px; }
+    .sF-file-header .pr-sorted-desc:after { content: ' \\25BC'; font-size: 10px; }")),
+  tags$script(HTML("
+    (function() {
+      var columns = {'sF-file-name': 'Name', 'sF-file-size': 'Size', 'sF-file-mTime': 'Modified', 'sF-file-cTime': 'Created'};
+      function state(modal) {
+        return {attr: $.trim(modal.find('.sortAttr.selected').text()),
+                asc: modal.find('.sortDir a').hasClass('ascending')};
+      }
+      function arrows(modal) {
+        var s = state(modal);
+        modal.find('.sF-file-header div').removeClass('pr-sorted-asc pr-sorted-desc');
+        $.each(columns, function(cls, attr) {
+          if (attr === s.attr) modal.find('.sF-file-header .' + cls).addClass(s.asc ? 'pr-sorted-asc' : 'pr-sorted-desc');
+        });
+      }
+      $(document).on('click', '.sF-file-header .sF-file-name, .sF-file-header .sF-file-size, ' +
+                              '.sF-file-header .sF-file-mTime, .sF-file-header .sF-file-cTime', function(e) {
+        e.preventDefault(); e.stopPropagation();
+        var modal = $(this).closest('.sF-modal');
+        var attr = columns[$.grep(this.className.split(/\\s+/), function(c) { return columns[c]; })[0]];
+        var s = state(modal);
+        if (attr === s.attr) {
+          modal.find('.sortDir a').trigger('click');   // same column: reverse
+        } else {
+          modal.find('.sortAttr a').filter(function() { return $.trim($(this).text()) === attr; }).trigger('click');
+          var wantAsc = attr === 'Name';                // names A-Z, dates and sizes newest / biggest first
+          if (state(modal).asc !== wantAsc) modal.find('.sortDir a').trigger('click');
+        }
+        modal.find('.sF-sort').removeClass('open');
+        setTimeout(function() { arrows(modal); resort(modal); }, 50);
+      });
+      // the order of the files, without telling capitals from lower case in the names ('Abc' next to
+      // 'ABC'); applied again whenever the dialog shows a folder (only when the list is out of order)
+      function key(elem, attr) {
+        var f = $(elem).data('sF-file');
+        if (!f) return null;
+        if (attr === 'Size') return f.isDir ? -1 : (f.size || 0);
+        if (attr === 'Modified') return +new Date(f.mTime);
+        if (attr === 'Created') return +new Date(f.cTime);
+        if (attr === 'Type') return f.isDir ? '000' : (f.extension || '001').toLowerCase();
+        return (f.name || '').toLowerCase();
+      }
+      function compare(a, b) {
+        if (typeof a === 'string') return a.localeCompare(b, undefined, {numeric: true, sensitivity: 'base'});
+        return a === b ? 0 : (a > b ? 1 : -1);
+      }
+      function resort(modal) {
+        var s = state(modal), list = modal.find('.sF-fileList');
+        var items = list.children().filter(function() { return $(this).data('sF-file'); });
+        if (items.length < 2) return;
+        var sign = s.asc ? 1 : -1;
+        var name = function(e) { return key(e, 'Name'); };
+        var order = function(a, b) {
+          return sign * compare(key(a, s.attr), key(b, s.attr)) || compare(name(a), name(b));
+        };
+        var arr = items.get(), sorted = true;
+        for (var i = 1; i < arr.length && sorted; i++) if (order(arr[i - 1], arr[i]) > 0) sorted = false;
+        if (sorted) return;
+        arr.sort(order);
+        list.append(arr);
+      }
+      var busy = false;
+      new MutationObserver(function() {
+        if (busy) return;
+        busy = true;
+        $('.sF-modal').each(function() {
+          var m = $(this);
+          if (!m.find('.pr-sorted-asc, .pr-sorted-desc').length) arrows(m);
+          resort(m);
+        });
+        busy = false;
+      }).observe(document.body, {childList: true, subtree: true});
+      $(document).on('click', '.sF-modal .sortAttr a, .sF-modal .sortDir a', function() {
+        var m = $(this).closest('.sF-modal'); setTimeout(function() { arrows(m); resort(m); }, 50);
+      });
+    })();"))
+)

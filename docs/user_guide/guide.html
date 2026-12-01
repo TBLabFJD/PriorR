@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>PriorR 4.2 User Guide</title>
+<title>PriorR 4.2.2 User Guide</title>
 <style>
   @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
   body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #222; }
@@ -35,7 +35,7 @@
 
 <div class="cover">
   <img class="logo" src="img/logo.png" alt="PriorR">
-  <h1 style="margin-top: 24px;">PriorR 4.2 User Guide</h1>
+  <h1 style="margin-top: 24px;">PriorR 4.2.2 User Guide</h1>
   <div class="sub">Filtering and prioritization of disease-linked genetic variants</div>
   <div class="small">
     <img src="img/tblab_logo.png" style="width: 60px; vertical-align: middle;" alt="Bioinformatics Unit"><br>
@@ -90,6 +90,10 @@ classifications shared by the lab, and the reads of each variant.</p>
   <li><b>Variant information</b>: the panels with the gene and the other variants of the gene in the sample (parental origin, compound heterozygotes).</li>
   <li>The <b>patient</b> in the header; PriorR always opens at <code>http://127.0.0.1:8484</code>.</li>
   <li><b>CNVs</b>: the genes and exons taken by the CNV in one line, pass / filtered out, patient in the header and movable columns.</li>
+  <li><b>4.2.2</b>: the Windows installer carries R and the R packages; the file dialog sorts by clicking the column titles,
+      has Desktop / Downloads / Documents on Windows and a box to paste the path of a file; a button removes each panel; the genes
+      typed, the panels and the HPO terms are added together; right after loading nothing is <i>filtered out</i>; dragging a
+      column near the edge scrolls the table; hidden columns stay in their place of the column list.</li>
 </ul></div>
 
 <div class="new" id="new"><b>What is new in PriorR 4.0</b>
@@ -110,13 +114,16 @@ The VCF annotation module of PriorR 3 was removed: the files are annotated by th
 <h2 id="install">2. Requirements and installation</h2>
 <ul>
   <li><b>Operating system:</b> Windows, macOS or Linux, 64 bit. <b>Memory:</b> 8 GB (16 GB or more for genomes).</li>
-  <li><b>R</b> 4.3 or newer (https://cran.r-project.org). The first start needs internet to install the R packages
-      (into the <code>library/</code> folder of PriorR, nothing is installed in the system).</li>
+  <li><b>R</b> 4.3 or newer (https://cran.r-project.org), except with the Windows installer, which carries it. Without the
+      installer the first start needs internet to install the R packages (into the <code>library/</code> folder of PriorR,
+      nothing is installed in the system).</li>
   <li><b>Docker</b> only to run new GLOWgenes rankings (optional).</li>
 </ul>
-<p><b>Installers:</b> <code>PriorR-4.0-setup.exe</code> (Windows) and <code>PriorR-4.0.pkg</code> (macOS) are wizards that install
+<p><b>Installers:</b> <code>PriorR-4.2.2-setup.exe</code> (Windows) and <code>PriorR-4.2.2.pkg</code> (macOS) are wizards that install
 PriorR for the user (no administrator needed) and add a PriorR icon; the Windows one asks for the shared folder of the lab.
-R must be installed first (the installers say so when it is missing). They are not signed: Windows shows "Windows protected
+<b>The Windows installer carries R and the R packages of PriorR</b>: one installer, nothing else to install and no internet the
+first time (that R is used only by PriorR and is removed with it). On macOS R must be installed first (the installer says so when
+it is missing). They are not signed: Windows shows "Windows protected
 your PC" (<i>More info &gt; Run anyway</i>) and macOS needs right click &gt; <i>Open</i> the first time.</p>
 <p><b>Without installers:</b> copy the PriorR folder to a place every computer can reach (a network folder) or to each computer, and start it with:</p>
 <table>
@@ -125,7 +132,7 @@ your PC" (<i>More info &gt; Run anyway</i>) and macOS needs right click &gt; <i>
   <tr><td>macOS</td><td>double click <code>PriorR.command</code></td></tr>
   <tr><td>Linux</td><td><code>./priorr.sh</code></td></tr>
 </table>
-<p>PriorR opens in the web browser (a random local port); closing the console window stops it. It can also run as a
+<p>PriorR opens in the web browser (<code>http://127.0.0.1:8484</code>); closing the console window stops it. It can also run as a
 server (Dockerfile in the repository) for labs that prefer one shared installation.</p>
 
 <h2 id="config">3. Configuration of the lab and first start</h2>
@@ -169,7 +176,9 @@ the rows of the file and those that passed the load filters, and of them how man
 <b>filtered out</b>: click <i>filtered out</i> to see the variants the filters remove (with their details; <i>Back to … that pass</i> returns).
 Column headers show <code>SYMBOL</code> as GENE and no underscores; each column has its own filter box; long values are shown in full
 on hover or click. <b>Var. in gene</b> (next to GENE) says how many variants of the gene pass the current filters (compound
-heterozygotes). Any column can be hidden in <i>Columns</i> and moved by dragging its header; the order is kept in profiles and sessions.
+heterozygotes). Any column can be hidden in <i>Columns</i> (it stays in its place of the list, to tick it again) and moved by
+dragging its header; near the left or right edge the table scrolls, so a column goes from the end to the beginning in one go.
+The order is kept in profiles and sessions.
 Clicking a header sorts by it, keeping the previous order within equal values; empty allele frequencies (gnomAD, FJD, CSVS) sort as 0.
 The column filters, the search and the order are kept when the table changes. <i>Save data</i> downloads the table shown.</p>
 
@@ -178,21 +187,28 @@ The column filters, the search and the order are kept when the table changes. <i
 the folder is listed and a file that is not a variant table gives a message),
 a <b>filtering profile</b> and, if wanted, genes or panels. The <b>load filters</b> decide what is read from the file
 (essential for genomes); the sidebar filters work afterwards on the loaded variants.</p>
+<p>In the file dialog, the list on the top right has the places to look in (on Windows: Home, Desktop, Downloads, Documents, the
+shared folder and the drives). <b>Click the title of a column</b> (name, size, modified, created) to sort the files, again to
+reverse the order; names sort without telling capitals from lower case. Under the <i>Open file</i> button the path of a file can
+also be <b>pasted</b> (Windows Explorer: right click &gt; <i>Copy as path</i>), e.g. from a network folder without a drive letter.</p>
 <figure><img src="img/02_open_file.png"><figcaption>Figure 3. Opening a file with the WES profile: load filters, panels and profile management.</figcaption></figure>
 <ul>
   <li><b>None:</b> every variant. <b>WES:</b> rare coding / splicing variants, plus ClinVar pathogenic and SpliceAI ≥ 0.5.
       <b>WGS:</b> the same idea for genomes.</li>
   <li>A profile keeps load filters, sidebar filters and columns. Save the current ones as a profile of your own, upload or
       download profiles (<code>.json</code>); built-in profiles are in <code>app/Program_files/profiles</code>.</li>
-  <li>Variants rescued by a load rule (ClinVar pathogenic, SpliceAI) can be hidden later by the sidebar filters of the same
-      profile: the line above the table shows loaded vs shown rows.</li>
+  <li>Right after loading, the sidebar filters of the profile give the same variants (<b>0 filtered out</b>): the ClinVar pathogenic
+      kept by the load stay although they are frequent (<i>Keep ClinVar pathogenic above these frequencies</i>), and a high
+      SpliceAI classified benign in ClinVar is not loaded when the benign ones are excluded.</li>
 </ul>
 
 <h2 id="filters">7. Sidebar filters: frequencies, pathogenicity and scores</h2>
 <ul>
   <li><b>Columns:</b> columns shown (hiding columns never changes the result).</li>
   <li><b>Filters:</b> variant type, consequence, genomic region, canonical transcripts, predicted transcripts (XM_ / XR_), BED regions.</li>
-  <li><b>Frequencies:</b> maximum gnomAD genomes / popmax / exomes and lab frequency. A missing frequency never removes a variant.</li>
+  <li><b>Frequencies:</b> maximum gnomAD genomes / popmax / exomes and lab frequency. A missing frequency never removes a variant.
+      <i>Keep ClinVar pathogenic above these frequencies</i> lets the ClinVar pathogenic / likely pathogenic variants pass (ticked
+      by WES and WGS, as their load keeps them).</li>
   <li><b>Pathogenicity</b> (fig. 4): minimum CADD and a filter for each score the file has (REVEL, AlphaMissense, MutScore,
       SpliceAI, dbscSNV ADA / RF, number of pathogenic predictors, DOMINO, phyloP, gene LOEUF). <i>All must pass</i>
       (a missing score passes) or <i>at least one must pass</i> (e.g. REVEL ≥ 0.5 <b>or</b> SpliceAI ≥ 0.2). Exclude ClinVar benign.</li>
@@ -210,6 +226,9 @@ SNVs (from a file prepared once by the administrator, see section 18) and the gn
   <li><b>Disease-specific genes (Benítez et al., 2026):</b> genes predicted by GLOWgenes as specific of one disease or of a
       disease class, in their own list.</li>
   <li><b>Exclude</b> the genes of other panels or of a file.</li>
+  <li>The genes typed, the panels, the uploaded panel and the HPO terms are <b>added together</b>. <b>Remove a panel:</b> the ×
+      next to a chosen panel removes it; the button under each list (<i>Remove panels</i>, <i>Remove panel</i>, <i>Remove excluded
+      panels</i>...) removes all of it, also an uploaded file.</li>
   <li><b>Download the latest PanelApp (only for me):</b> each user can download the current PanelApp for themselves; the others
       keep the lab copy.</li>
 </ul>
@@ -364,6 +383,9 @@ links), <code>glowgenes.json</code> (filters of the GLOWgenes view).</p>
   <li><b>No gene structure drawing:</b> the transcript (Feature) must be a RefSeq (NM_, NR_, XM_, XR_) or Ensembl ENST one; the first time the table of
       transcripts is downloaded (internet, a minute). By hand: <code>Rscript Program_files/scripts/get_transcripts.R</code> from <code>app/</code>.</li>
   <li><b>The first load of a genome is slow:</b> it prepares a cache; the next loads take seconds.</li>
+  <li><b>I can't find my files in the dialog (Windows):</b> use Desktop / Downloads / Documents in the list on the top right, or paste
+      the path of the file under the button. Only "Computer / home / priorr": that PriorR runs in Docker or on a server and only
+      sees that machine (mount the data folder in <code>/data</code>), or install PriorR on your computer.</li>
   <li><b>I don't see the comments of a colleague:</b> check that you share a group and that the comment is not private.</li>
   <li><b>Each computer sees different users:</b> they don't use the same shared folder (see Help &gt; configuration).</li>
   <li><b>The reads don't show:</b> index next to the BAM / CRAM, internet for the reference, <code>genome_build</code> of the files.</li>
