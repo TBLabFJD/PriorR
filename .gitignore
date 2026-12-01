@@ -5,3 +5,4 @@ library/
 priorr.cfg
 installers/*/Output/
 installers/macos/build/
+installers/windows/R-win.exe

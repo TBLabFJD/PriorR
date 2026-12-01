@@ -87,7 +87,31 @@ parse_roots <- function(value) {
 }
 file_roots <- function() {
   custom <- if (nzchar(data_folders)) parse_roots(data_folders) else character(0)
-  c(custom, Home = path.expand("~"), `Shared folder` = shared_dir, shinyFiles::getVolumes()())
+  home <- if (.Platform$OS.type == "windows") windows_user_folders() else c(Home = path.expand("~"))
+  c(custom, home, `Shared folder` = shared_dir, shinyFiles::getVolumes()())
+}
+
+# Windows: R's "~" is the Documents folder, so the folders where people keep their files are given
+# directly: the user's folder, Desktop, Downloads and Documents (also when OneDrive keeps the Desktop
+# and Documents), then the disks and network drives (getVolumes)
+windows_user_folders <- function(profile = Sys.getenv("USERPROFILE"), onedrive = Sys.getenv("OneDrive")) {
+  if (!nzchar(profile)) return(c(Home = path.expand("~")))
+  pick <- function(name) {
+    places <- c(if (nzchar(onedrive)) file.path(onedrive, name), file.path(profile, name))
+    hit <- places[dir.exists(places)]
+    if (length(hit)) hit[1] else NA_character_
+  }
+  out <- c(Home = profile, Desktop = pick("Desktop"), Downloads = pick("Downloads"), Documents = pick("Documents"))
+  out <- gsub("\\\\", "/", out[!is.na(out)])
+  out[!duplicated(out)]
+}
+
+# A path pasted by the user ("Copy as path" of the Windows Explorer adds quotes; the backslashes and
+# network paths \\server\share are kept as R understands them): NULL when empty
+clean_pasted_path <- function(x) {
+  if (is.null(x)) return(NULL)
+  x <- gsub('^[\'"[:space:]]+|[\'"[:space:]]+$', "", x)
+  if (!nzchar(x)) NULL else path.expand(x)
 }
 
 # Small uploads (panels, BED, PED) up to 2.5 GB; big files are opened from the disk

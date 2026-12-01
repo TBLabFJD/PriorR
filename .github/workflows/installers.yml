@@ -1,6 +1,7 @@
 # Installers of PriorR: PriorR-<version>-setup.exe (Windows, Inno Setup) and PriorR-<version>.pkg (macOS).
 # They are built when the installers change, by hand (Actions > installers > Run workflow) and for a
 # release tag (v4.0...), whose GitHub release gets both files. The installers are not signed.
+# The Windows one carries R and the R packages of PriorR (one installer, no administrator).
 name: installers
 
 on:
@@ -20,6 +21,31 @@ jobs:
       - uses: actions/checkout@v5
       - name: Inno Setup
         run: choco install innosetup --no-progress -y
+      # R goes inside the installer (installed in PriorR\R, nothing to find afterwards) with the R
+      # packages of PriorR already installed (Windows binaries): the first start needs no internet
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: false
+      - name: R installer and R packages for the installer
+        shell: Rscript {0}
+        run: |
+          v <- paste(R.version$major, R.version$minor, sep = ".")
+          base <- "https://cloud.r-project.org/bin/windows/base/"
+          urls <- c(sprintf("%sR-%s-win.exe", base, v), sprintf("%sold/%s/R-%s-win.exe", base, v, v))
+          ok <- FALSE
+          for (u in urls) if (!ok) ok <- tryCatch(download.file(u, "installers/windows/R-win.exe", mode = "wb") == 0, error = function(e) FALSE)
+          if (!ok) stop("no R installer for R ", v)
+          platform <- paste0(R.version$platform, "-R", getRversion()$major, ".", getRversion()$minor)
+          lib <- file.path("installers", "windows", "library", platform)
+          dir.create(lib, recursive = TRUE)
+          pkgs <- c("shiny", "DT", "dplyr", "data.table", "jsonlite", "ggplot2", "shinydashboard",
+                    "shinydashboardPlus", "shinyWidgets", "shinyalert", "shinyjs", "shinyFiles", "sodium",
+                    "DBI", "duckdb", "commonmark")
+          install.packages(pkgs, lib = lib, repos = "https://cloud.r-project.org", type = "binary")
+          missing <- pkgs[!pkgs %in% rownames(installed.packages(lib))]
+          if (length(missing)) stop("not installed: ", paste(missing, collapse = ", "))
+          cat("R", v, "with", length(list.files(lib)), "packages in", lib, "\n")
       - name: Build the installer
         run: iscc installers\windows\priorr.iss
       - uses: actions/upload-artifact@v4

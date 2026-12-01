@@ -1,8 +1,9 @@
 ; Installer of PriorR for Windows (Inno Setup 6: https://jrsoftware.org/isinfo.php).
 ; Built by .github/workflows/installers.yml:  iscc installers\windows\priorr.iss
-; Installs for the current user (no administrator needed), so PriorR can install its R packages
-; next to it. Asks for the shared folder of the lab and writes priorr.cfg. R is not installed:
-; when it is missing the installer says so and offers to open the download page.
+; Installs for the current user (no administrator needed). It carries R (installed silently in
+; PriorR\R, used only by PriorR) and the R packages of PriorR (library\), both prepared by the
+; workflow: nothing else to install and no internet needed the first time. Asks for the shared
+; folder of the lab and writes priorr.cfg.
 
 #define AppVersion "4.2.1"
 #define Root "..\.."
@@ -39,6 +40,8 @@ Source: "{#Root}\PriorR.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\priorr.cfg.example"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "priorr.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "R-win.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
+Source: "library\*"; DestDir: "{app}\library"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#Root}\app\*"; DestDir: "{app}\app"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "cache\*,shiny_bookmarks\*"
 
 [Icons]
@@ -46,23 +49,18 @@ Name: "{userprograms}\PriorR"; Filename: "{app}\PriorR.bat"; WorkingDir: "{app}"
 Name: "{userdesktop}\PriorR"; Filename: "{app}\PriorR.bat"; WorkingDir: "{app}"; IconFilename: "{app}\priorr.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\PriorR.bat"; Description: "Start PriorR now"; Flags: postinstall nowait skipifsilent shellexec; Check: RInstalled
+; R for PriorR, without icons, file associations or registry entries (it doesn't change another R of the computer)
+Filename: "{tmp}\R-win.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /CURRENTUSER /NOICONS /DIR=""{app}\R"" /MERGETASKS=""!desktopicon,!recordversion,!associate"""; StatusMsg: "Installing R for PriorR (a few minutes)..."; Flags: waituntilterminated
+Filename: "{app}\PriorR.bat"; Description: "Start PriorR now"; Flags: postinstall nowait skipifsilent shellexec
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\R"
+Type: filesandordirs; Name: "{app}\library"
 
 [Code]
 var
   SharedPage: TInputOptionWizardPage;
   FolderPage: TInputDirWizardPage;
-
-function RInstalled(): Boolean;
-var
-  Found: TFindRec;
-begin
-  Result := RegKeyExists(HKLM, 'SOFTWARE\R-core\R') or RegKeyExists(HKCU, 'SOFTWARE\R-core\R') or
-            RegKeyExists(HKLM, 'SOFTWARE\R-core\R64') or RegKeyExists(HKCU, 'SOFTWARE\R-core\R64');
-  if not Result then
-    Result := FindFirst(ExpandConstant('{commonpf}\R\R-*'), Found) or
-              FindFirst(ExpandConstant('{localappdata}\Programs\R\R-*'), Found);
-end;
 
 procedure InitializeWizard();
 begin
@@ -88,7 +86,6 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Cfg, Folder: String;
-  ErrorCode: Integer;
 begin
   if CurStep = ssPostInstall then
   begin
@@ -103,10 +100,5 @@ begin
       SaveStringToFile(Cfg, '# PriorR configuration of the lab (see priorr.cfg.example)' + #13#10 +
                             'shared_folder: ' + Folder + #13#10, False);
     end;
-    if not RInstalled() then
-      if MsgBox('PriorR needs R, which is not installed on this computer.' + #13#10#13#10 +
-                'Install R from CRAN and then start PriorR. Open the download page now?',
-                mbConfirmation, MB_YESNO) = IDYES then
-        ShellExec('open', 'https://cran.r-project.org/bin/windows/base/', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
   end;
 end;

@@ -77,3 +77,33 @@ test_that("the command line administration creates an administrator and changes 
   expect_true(authenticate("maria", "segunda123")$is_admin)
   shared_dir <<- old
 })
+
+test_that("the Windows user folders are offered (also in OneDrive) and a pasted path is cleaned", {
+  home <- tempfile("user"); od <- file.path(home, "OneDrive - Hospital")
+  dir.create(file.path(home, "Downloads"), recursive = TRUE); dir.create(file.path(home, "Documents"))
+  dir.create(file.path(od, "Desktop"), recursive = TRUE)
+  f <- windows_user_folders(home, od)
+  expect_equal(names(f), c("Home", "Desktop", "Downloads", "Documents"))
+  expect_equal(unname(f[["Desktop"]]), file.path(od, "Desktop"))
+  expect_equal(unname(f[["Downloads"]]), file.path(home, "Downloads"))
+  expect_equal(names(windows_user_folders(home, "")), c("Home", "Downloads", "Documents"))
+  expect_equal(clean_pasted_path(' "C:\\Users\\ana\\Downloads\\S01.tsv.gz" '), "C:\\Users\\ana\\Downloads\\S01.tsv.gz")
+  expect_equal(clean_pasted_path("'\\\\server\\genetics\\S01.tsv.gz'"), "\\\\server\\genetics\\S01.tsv.gz")
+  expect_null(clean_pasted_path("  "))
+  expect_null(clean_pasted_path(NULL))
+})
+
+test_that("a pasted path opens the file", {
+  f <- tempfile(fileext = ".tsv"); writeLines("a", f)
+  shiny::testServer(function(input, output, session) {
+    p <- open_file_server("file", input, output)
+    session$userData$p <- p
+  }, {
+    session$setInputs(file_paste = sprintf('"%s"', f))
+    session$elapse(1000)
+    expect_equal(session$userData$p(), normalizePath(f, winslash = "/"))
+    session$setInputs(file_paste = "/no/such/file.tsv")
+    session$elapse(1000)
+    expect_equal(session$userData$p(), normalizePath(f, winslash = "/"))
+  })
+})
