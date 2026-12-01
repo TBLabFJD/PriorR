@@ -84,8 +84,9 @@ test_that("the Windows user folders are offered (also in OneDrive) and a pasted 
   dir.create(file.path(od, "Desktop"), recursive = TRUE)
   f <- windows_user_folders(home, od)
   expect_equal(names(f), c("Home", "Desktop", "Downloads", "Documents"))
-  expect_equal(unname(f[["Desktop"]]), file.path(od, "Desktop"))
-  expect_equal(unname(f[["Downloads"]]), file.path(home, "Downloads"))
+  slash <- function(x) gsub("\\\\", "/", x)   # Windows: tempfile() gives backslashes
+  expect_equal(unname(f[["Desktop"]]), slash(file.path(od, "Desktop")))
+  expect_equal(unname(f[["Downloads"]]), slash(file.path(home, "Downloads")))
   expect_equal(names(windows_user_folders(home, "")), c("Home", "Downloads", "Documents"))
   expect_equal(clean_pasted_path(' "C:\\Users\\ana\\Downloads\\S01.tsv.gz" '), "C:\\Users\\ana\\Downloads\\S01.tsv.gz")
   expect_equal(clean_pasted_path("'\\\\server\\genetics\\S01.tsv.gz'"), "\\\\server\\genetics\\S01.tsv.gz")

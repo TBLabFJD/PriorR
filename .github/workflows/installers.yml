@@ -43,6 +43,10 @@ jobs:
                     "shinydashboardPlus", "shinyWidgets", "shinyalert", "shinyjs", "shinyFiles", "sodium",
                     "DBI", "duckdb", "commonmark")
           install.packages(pkgs, lib = lib, repos = "https://cloud.r-project.org", type = "binary")
+          # a package without a Windows binary yet for this R (just updated in CRAN): from source
+          # (the R-only ones need no compiler; Rtools is on the runner for the others)
+          missing <- pkgs[!pkgs %in% rownames(installed.packages(lib))]
+          if (length(missing)) install.packages(missing, lib = lib, repos = "https://cloud.r-project.org", type = "source")
           missing <- pkgs[!pkgs %in% rownames(installed.packages(lib))]
           if (length(missing)) stop("not installed: ", paste(missing, collapse = ", "))
           cat("R", v, "with", length(list.files(lib)), "packages in", lib, "\n")
